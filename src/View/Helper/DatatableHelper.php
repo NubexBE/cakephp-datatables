@@ -57,6 +57,7 @@ class DatatableHelper extends Helper
             'word-wrap' => 'break-word',
         ],
         'delay' => 3000,
+        'defaultOrder' => [0, 'asc'],
     ];
 
     // @todo maybe array of instances
@@ -166,5 +167,17 @@ class DatatableHelper extends Helper
     public function setCallback(string $functionCallback): void
     {
         $this->dtInstance->setCallback($functionCallback);
+    }
+
+    /**
+     * Set the column and direction the table is ordered by on first load.
+     *
+     * @param int $columnIndex
+     * @param string $order
+     * @return void
+     */
+    public function setDefaultOrder(int $columnIndex = 0, string $order = 'asc'): void
+    {
+        $this->getInstance()->setConfig('defaultOrder', [$columnIndex, $order], false);
     }
 }

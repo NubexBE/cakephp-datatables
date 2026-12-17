@@ -11,11 +11,10 @@ class Link implements LinkInterface
     use LinkTrait;
 
     protected array $_defaultConfig = [
-        'template' => '<a href=":href" title=":title" target=":target" class=":class">:content</a>',
+        'template' => '<a href=":href" target=":target">:content</a>',
         'url' => null,
-        'value' => '',
-        'label' => '',
-        'class' => '',
+        'value' => null,
+        'label' => null,
         'disable' => null,
         'disableValue' => '',
         'type' => Datatables::LINK_TYPE_GET,
@@ -36,18 +35,12 @@ class Link implements LinkInterface
             unset($url['extra']);
         }
 
-        $target = (string)$this->getConfig('target');
-        $value = (string)$this->getConfig('value');
-        $title = (string)$this->getConfig('title');
-        $class = (string)$this->getConfig('class');
         $htmlLink = Text::insert(
             $this->getConfig('template'),
             [
                 'href' => $this->helper->Url->build($url) . $urlExtraValue,
-                'target' => $target ?: "' + {$target} + '",
-                'title' => $title ?: "' + {$title} + '",
-                'class' => $class ?: "' + {$class} + '",
-                'content' => $value ?: "' + {$this->getConfig('value')} + '",
+                'target' => $this->getConfig('target') ?: "' + {$this->getConfig('target')} + '",
+                'content' => $this->getConfig('label') ?: "' + {$this->getConfig('value')} + '",
             ]
         );
 

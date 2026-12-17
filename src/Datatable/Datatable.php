@@ -1,286 +1,297 @@
 <?php
+
 declare(strict_types=1);
 
 namespace CakeDC\Datatables\Datatable;
 
+use Cake\Core\Configure;
+use CakeDC\Datatables\Datatables;
+use CakeDC\Datatables\Exception\MissConfiguredException;
+use CakeDC\Datatables\View\LinkFormatter\LinkInterface;
 use Cake\Core\InstanceConfigTrait;
 use Cake\Utility\Inflector;
 use Cake\Utility\Text;
-use CakeDC\Datatables\Datatables;
-use CakeDC\Datatables\Exception\MissConfiguredException;
-use CakeDC\Datatables\View\Helper\DatatableHelper;
-use CakeDC\Datatables\View\LinkFormatter\Link;
-use CakeDC\Datatables\View\LinkFormatter\LinkInterface;
-use CakeDC\Datatables\View\LinkFormatter\PostLink;
 use Exception;
 use InvalidArgumentException;
-use OutOfBoundsException;
-use function Cake\I18n\__;
 
 /**
- * Datatable class
+ * @property \Cake\View\Helper $Helper
  */
 class Datatable
 {
-    use InstanceConfigTrait;
+	use InstanceConfigTrait;
 
-    public const MULTI_SELECT_TYPE_SELECT2 = 'select2';
-    public const MULTI_SELECT_TYPE_JQUERY_UI = 'jquery-ui';
+	/**
+	 * @var string
+	 */
+	protected $getDataTemplate;
 
-    /**
-     * @var string
-     */
-    protected string $getDataTemplate;
+	/**
+	 * @var string
+	 */
+	protected $configColumns;
 
-    /**
-     * @var string
-     */
-    protected string $configColumns;
+	/**
+	 * Default config for this helper.
+	 *
+	 * @var array<string, mixed>
+	 */
 
-    /**
-     * Default config for this helper.
-     *
-     * @var array<string, mixed>
-     */
-    protected array $_defaultConfig = [
-        'processing' => true,
-        'serverSide' => true,
-        // override to provide translations, @see https://datatables.net/examples/basic_init/language.html
-        'language' => [],
-        'pageLength' => 10,
-        'lengthMenu' => [],
-        'columnSearch' => true,
-        //true => use default input search, false => use externalSearchInputId input search field
-        'search' => true,
-        'searchHeadersType' => null,
-        // set an external input to act as search
-        'externalSearchInputId' => null,
-        // extra fields to inject in ajax call, for example CSRF token, additional ids, etc
-        'extraFields' => null,
-        //draw callback function
-        //@todo add function callback in callback Datatable function
-        'drawCallback' => null,
-        //complete callback function
-        'onCompleteCallback' => null,
-        'createdRow' => false,
-        'ajaxUrl' => null,
-        'ajaxType' => 'GET',
-        'csrfToken' => null,
-        'autoWidth' => false,
-        'tableCss' => [
-            'width' => '100%',
-            'table-layout' => 'fixed',
-            'word-wrap' => 'break-word',
-        ],
-        'delay' => 3000,
-        'definitionColumns' => [],
-        'fixedHeader' => true,
-        'tableId' => '',
-        'headers' => [],
-        'fields' => [],
-        'headersConfig' => [
-            'format' => false,
-            'translate' => false,
-            'headersAttrsTr' => [],
-            'headersAttrsTh' => [],
-        ],
-        'multiSelectType' => self::MULTI_SELECT_TYPE_SELECT2,
-        'rowActions' => [
-            'name' => 'actions',
-            'orderable' => 'false',
-            'searchable' => 'false',
-            'width' => '60px',
-            //@todo: provide template customization for row actions default labels
-            'links' => [
-                [
-                    'url' => ['action' => 'view', 'extra' => "/' + obj.id + '"],
-                    'label' => '<li class="fas fa-search"></li>',
-                ],
-                [
-                    'url' => ['action' => 'edit', 'extra' => "/' + obj.id + '"],
-                    'label' => '<li class="fas fa-pencil-alt"></li>',
-                ],
-                [
-                    'url' => ['action' => 'delete', 'extra' => "/' + obj.id + '"],
-                    'type' => Datatables::LINK_TYPE_POST,
-                    'confirm' => 'Are you sure you want to delete this item?', // @todo go to class config
-                    'label' => '<li class="far fa-trash-alt"></li>',
-                ],
-            ],
-        ],
-    ];
 
-    protected DatatableHelper $Helper;
+	const MULTI_SELECT_TYPE_SELECT2 = 'select2';
+	const MULTI_SELECT_TYPE_JQUERY_UI = 'jquery-ui';
 
-    /**
-     * @var array<string>
-     */
-    protected array $searchHeadersTypes = [];
+	protected $_defaultConfig = [
+		'processing' => true,
+		'serverSide' => true,
+		// override to provide translations, @see https://datatables.net/examples/basic_init/language.html
+		'language' => [],
+		'pageLength' => 10,
+		'lengthMenu' => [],
+		'columnSearch' => true,
+		//true => use default input search, false => use externalSearchInputId input search field
+		'search' => true,
+		'searchHeadersType' => null,
+		// set an external input to act as search
+		'externalSearchInputId' => null,
+		// extra fields to inject in ajax call, for example CSRF token, additional ids, etc
+		'extraFields' => null,
+		//draw callback function
+		//@todo add function callback in callback Datatable function
+		'drawCallback' => null,
+		//complete callback function
+		'onCompleteCallback' => null,
+		'createdRow' => false,
+		'ajaxUrl' => null,
+		'ajaxType' => 'GET',
+		'csrfToken' => null,
+		'autoWidth' => false,
+		'tableCss' => [
+			'width' => '100%',
+			'table-layout' => 'fixed',
+			'word-wrap' => 'break-word',
+		],
+		'delay' => 3000,
+		'definitionColumns' => [],
+		'fixedHeader' => true,
+		'tableId' => '',
+		'headers' => [],
+		'fields' => [],
+		'headersConfig' => [
+			'format' => false,
+			'translate' => false,
+			'headersAttrsTr' => [],
+			'headersAttrsTh' => [],
+		],
+		'multiSelectType' => self::MULTI_SELECT_TYPE_SELECT2,
+		'defaultOrder' => [0, 'asc'],
+		'rowActions' => [
+			'name' => 'actions',
+			'orderable' => 'false',
+			'searchable' => 'false',
+			'width' => '60px',
+			//@todo: provide template customization for row actions default labels
+			'links' => [
+				[
+					'url' => ['action' => 'view', 'extra' => "/' + obj.id + '"],
+					'label' => '<li class="fas fa-search"></li>',
+				],
+				[
+					'url' => ['action' => 'edit', 'extra' => "/' + obj.id + '"],
+					'label' => '<li class="fas fa-pencil-alt"></li>',
+				],
+				[
+					'url' => ['action' => 'delete', 'extra' => "/' + obj.id + '"],
+					'type' => Datatables::LINK_TYPE_POST,
+					'confirm' => 'Are you sure you want to delete this item?', // @todo go to class config
+					'label' => '<li class="far fa-trash-alt"></li>',
+				],
+			],
+		],
+		'datepickerFormat' => 'mm/dd/yy',
+		'allowedActionsOnChildSystem' => ['copy', 'pdf'],
+        'allowedActionsForSharedEntities' => ['edit_tenant_details'],
+	];
 
-    // @todo chagen var to const/let
-    protected string $columnSearchTemplate = <<<COLUMN_SEARCH_CONFIGURATION
-        var api = this.api();
+	protected $Helper;
+
+	/**
+	 * @var string[]
+	 */
+	protected $searchHeadersTypes = [];
+
+	// @todo chagen var to const/let
+	protected $columnSearchTemplate = <<<COLUMN_SEARCH_CONFIGURATION
+        const api = this.api();
+
+        function debounce(fn, delay) {
+            let timer = null;
+            return function () {
+                const context = this;
+                const args = arguments;
+                clearTimeout(timer);
+                timer = setTimeout(() => fn.apply(context, args), delay);
+            };
+        }
 
         let columnsSearch = :searchTypes;
 
         // For each column
         api
-        .columns()
-        .eq(0)
-        .each(function (colIdx) {
-            var cell = $('#:tagId .filters th').eq(
-                $(api.column(colIdx).header()).index()
-            );
-            if (columnsSearch[colIdx] !== undefined) {
+            .columns()
+            .eq(0)
+            .each(function (colIdx) {
+                var cell = $('#:tagId .filters th').eq(
+                    $(api.column(colIdx).header()).index()
+                );
+                let colUniqueIdentifier = configColumns[colIdx]['data'] ?? null;
+                if (columnsSearch[colIdx] !== undefined && colUniqueIdentifier !== null) {
 
-                if (columnsSearch[colIdx].type !== undefined) {
-                    switch (columnsSearch[colIdx].type) {
-                        case 'multiple':
-                            cell.html('<select class="form-select-multiple" multiple="multiple">' +
-                            '<option value=""></option></select>');
-                            columnsSearch[colIdx].data.forEach(function (data) {
+                    if (columnsSearch[colIdx].type !== undefined) {
+                        switch (columnsSearch[colIdx].type) {
+                            case 'multiple':
+                                cell.html('<select data-col-id="'+ colIdx +'" data-unique-identifier="' + colUniqueIdentifier + '" class="form-select-multiple" multiple="multiple"></select>');
+                                columnsSearch[colIdx].data.forEach(function (data) {
+                                    $(
+                                        'select',
+                                        $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
+                                    ).append(
+                                        '<option value="' + data.id + '">' + data.name + '</option>'
+                                    );
+                                });
                                 $(
                                     'select',
                                     $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
-                                ).append(
-                                    '<option value="' + data.id + '">' + data.name + '</option>'
-                                );
-                            });
-                            $(
-                                'select',
-                                $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
-                            )
-                            .on('change', function () {
-                                let select_value = $(
-                                    'select option:selected',
-                                    $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
-                                ).toArray().map(item => item.value).join();
-                                api.column(colIdx).search(select_value).draw();
-                            });
-                            break;
+                                )
+                                .on('change', function () {
+                                    let select_value = $(
+                                        'select option:selected',
+                                        $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
+                                    ).toArray().map(item => item.value).join();
+                                    api.column(colIdx).search(select_value).draw();
+                                });
+                                break;
 
-                        case 'select' :
-                            cell.html('<select style="width:100%"><option value=""></option></select>');
-                            columnsSearch[colIdx].data.forEach(function (data) {
+                            case 'select' :
+                                cell.html('<select data-col-id="'+ colIdx +'" data-unique-identifier="' + colUniqueIdentifier + '" style="width:100%"><option value=""></option></select>');
+                                columnsSearch[colIdx].data.forEach(function (data) {
+                                    $(
+                                        'select',
+                                        $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
+                                    ).append(
+                                        '<option value="' + data.id + '">' + data.name + '</option>'
+                                    );
+                                });
                                 $(
                                     'select',
                                     $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
-                                ).append(
-                                    '<option value="' + data.id + '">' + data.name + '</option>'
-                                );
-                            });
-                            $(
-                                'select',
-                                $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
-                            )
-                            .on('change', function () {
-                                api.column(colIdx).search(this.value).draw();
-                            });
-                            break;
+                                )
+                                .on('change', function () {
+                                    api.column(colIdx).search(this.value).draw();
+                                });
+                                break;
 
-                        case 'date':
-                            title = cell.data('header') ?? '';
-                            cell.html('<input type="text" id="from' + colIdx + '" class="from datepicker" ' +
-                                'data-provide="datepicker" placeholder="'+ title +'" /><br /><input type="text" ' +
-                                'class="to datepiker" id="to' + colIdx + '" data-provide="datepicker" ' +
-                                'placeholder="'+ title +'" />')
-                            $('#:tagId').find('#from'+colIdx)
-                            .datepicker()
-                            .on('change', function () {
-                                if($('#to'+colIdx).val() !== '' && validateDate($('#to'+colIdx).val())) {
-                                    api.column(colIdx).search($('#:tagId').find('#from'+colIdx).val() + '|' +
-                                        $('#:tagId').find('#to' + colIdx).val()).draw();
-                                } else {
-                                    $('#to'+colIdx).val('');
-                                    if($('#from'+colIdx).val() !== '' && validateDate($('#from'+colIdx).val())) {
-                                        api.column(colIdx).search($('#:tagId').find('#from'+colIdx).val() + '|').draw();
+                            case 'date':
+                                title = cell.data('header') ?? '';
+                                cell.html('<input data-col-id="'+ colIdx +'" data-unique-identifier="' + colUniqueIdentifier + '" type="text" id="from' + colIdx + '" class="from datepicker" data-provide="datepicker" placeholder="'+ title +'" /><br /><input type="text" class="to datepicker" id="to' + colIdx + '" data-provide="datepicker" placeholder="'+ title +'" />')
+                                const from = $('#:tagId').find('#from'+colIdx)
+                                const to = $('#:tagId').find('#to'+colIdx)
+
+                                from.datepicker({
+                                    dateFormat: ':datepickerFormat'
+                                })
+                                .on('change', function () {
+                                    if(to.val() !== '' && validateDate(to.val())) {
+                                        api.column(colIdx).search(from.val() + '|' + to.val()).draw();
                                     } else {
-                                        $('#from'+colIdx).val('');
-                                        api.column(colIdx).search('').draw();
+                                        to.val('');
+                                        if(from.val() !== '' && validateDate(from.val())) {
+                                            api.column(colIdx).search(from.val() + '|').draw();
+                                        } else {
+                                            from.val('');
+                                            api.column(colIdx).search('').draw();
+                                        }
                                     }
-                                }
-                            });
-                            $('#:tagId').find('#to'+colIdx)
-                            .datepicker()
-                            .on('change', function () {
-                                if($('#from'+colIdx).val() !== '' && validateDate($('#from'+colIdx).val())) {
-                                    api.column(colIdx).search($('#:tagId').find('#from'+colIdx).val() + '|' +
-                                        $('#:tagId').find('#to' + colIdx).val()).draw();
-                                } else {
-                                    $('#from'+colIdx).val('');
-                                    if ($('#to'+colIdx).val() !== '' && validateDate($('#to'+colIdx).val())) {
-                                        api.column(colIdx).search('|' + $('#:tagId').find('#to' + colIdx).val()).draw();
+                                });
+                                
+                                to.datepicker({
+                                    dateFormat: ':datepickerFormat'
+                                })
+                                .on('change', function () {
+                                    if(from.val() !== '' && validateDate(from.val())) {
+                                        api.column(colIdx).search(from.val() + '|' + to.val()).draw();
                                     } else {
-                                        $('#to'+colIdx).val('');
-                                        api.column(colIdx).search('').draw();
+                                        from.val('');
+                                        if (to.val() !== '' && validateDate(to.val())) {
+                                            api.column(colIdx).search('|' + to.val()).draw();
+                                        } else {
+                                            to.val('');
+                                            api.column(colIdx).search('').draw();
+                                        }
                                     }
-                                }
+                                });
 
-                            });
-                            break;
-                        case 'input':
-                        default:
-                            title = cell.data('header') ?? '';
-                            cell.html('<input type="text" style="width:100%;" placeholder="'+ title +'" />');
-                            $(
-                                'input',
-                                $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
-                            )
-                            .off('keyup change')
-                            .on('keyup change', function (e) {
-                                let action = exeCall;
+                                break;
+                            case 'input':
+                            default:
+                                title = cell.data('header') ?? '';
+                                cell.html('<input data-col-id="'+ colIdx +'" data-unique-identifier="' + colUniqueIdentifier + '" type="text" style="width:100%;" placeholder="'+ title +'" />');
+                                $(
+                                    'input',
+                                    $('#:tagId .filters th').eq($(api.column(colIdx).header()).index())
+                                )
+                                .off('input')
+                                .on(
+                                    'input',
+                                    debounce(function (e) {
+                                        e.stopPropagation();
 
+                                        $(this).attr('title', $(this).val());
+                                        var regexr = '({search})';
 
-                                if(action == null || action == false) {
-                                    exeCall = true;
-                                    setTimeout(function () {
-                                        exeCall = false;
-                                    }, :delay);
-                                } else {
-                                    if(action == true) {
-                                        return;
-                                    }
-                                }
-
-                                e.stopPropagation();
-                                // Get the search value
-                                $(this).attr('title', $(this).val());
-                                var regexr = '({search})'; //$(this).parents('th').find('select').val();
-
-                                var cursorPosition = this.selectionStart;
-                                // Search the column for that value
-                                api
-                                    .column(colIdx)
-                                    .search(
-                                        this.value != ''?
-                                            regexr.replace('{search}',
-                                                '(((' + this.value + ')))'): '',
+                                        api
+                                            .column(colIdx)
+                                            .search(
+                                                this.value != ''
+                                                    ? regexr.replace('{search}', '(((' + this.value + ')))')
+                                                    : '',
                                                 this.value != '',
                                                 this.value == ''
                                             )
-                                    .draw();
-
-                                $(this)
-                                    .focus()[0]
-                                    .setSelectionRange(cursorPosition, cursorPosition);
-                            });
-                            break;
+                                            .draw();
+                                    }, 1000) // wait 1 second
+                                );
+                                break;
+                        }
                     }
                 }
-            }
+            });
+
+        // Save filters
+        $('#:tagId .filters input, #:tagId .filters select').on('change', function () {
+            saveFilters(api);
         });
+
+        // 'order' also fires after every search draw, which resets the table to the first page
+        api.on('order page length', function() {
+            saveFilters(api);
+        })
+
+        $('.clear-filters').on('click', function() {
+            resetFilters(api)
+        })
     COLUMN_SEARCH_CONFIGURATION;
 
-    protected string $genericSearchTemplate = <<<GENERIC_SEARCH_CONFIGURATION
-        $('#:searchInput').on( 'keyup click', function () {
+	protected $genericSearchTemplate = <<<GENERIC_SEARCH_CONFIGURATION
+        $('#:searchInput').on('keyup click', function () {
             $('#:tagId').DataTable().search(
                 $('#:searchInput').val()
             ).draw();
         });
     GENERIC_SEARCH_CONFIGURATION;
 
-    // @todo change to Text::insert format
-    protected string $columnSearchHeaderTemplate = <<<COLUMN_SEARCH_HEADER_CONFIGURATION
+	// @todo change to Text::insert format
+	protected $columnSearchHeaderTemplate = <<<COLUMN_SEARCH_HEADER_CONFIGURATION
         const filters = $('#:tagId thead tr')
             .clone(true)
             .addClass('filters');
@@ -292,14 +303,18 @@ class Datatable
         filters.appendTo('#:tagId thead');
     COLUMN_SEARCH_HEADER_CONFIGURATION;
 
-    /**
-     * Json template with placeholders for configuration options.
-     *
-     * @var string
-     */
-    protected string $datatableConfigurationTemplate = <<<DATATABLE_CONFIGURATION
+	/**
+	 * Json template with placeholders for configuration options.
+	 *
+	 * @var string
+	 */
+	protected $datatableConfigurationTemplate = <<<DATATABLE_CONFIGURATION
         // Datatables configuration
         $(async () => {
+
+        const filterVersion = 2;
+
+        let configColumns = [:configColumns];
 
             // API callback
             :getDataMethod
@@ -312,13 +327,20 @@ class Datatable
 
             const dt = $('#:tagId');
 
+            // Saved filters, sort, page length and page, applied as the initial state so the
+            // first request already uses them
+            const storedFilters = readStoredFilters();
+            const initialState = getInitialState(storedFilters);
+
             dt.DataTable({
+                searchCols: initialState.searchCols,
+                displayStart: initialState.displayStart,
                 orderCellsTop: true,
                 fixedHeader: :fixedHeader,
                 autoWidth: :autoWidth,
                 ajax: await getData(),
                 //searching: false,
-                pageLength: :pageLength,
+                pageLength: initialState.pageLength,
                 processing: :processing,
                 serverSide: :serverSide,
                 //@todo: add option to select the paging type
@@ -338,242 +360,367 @@ class Datatable
                 initComplete: function () {
                     //onComplete
                     :onCompleteCallback
+
                     //column search
                     :columnSearch
 
                     :multiSelectCallback
+
+                    // Load filters
+                    loadFilters(api);
                 },
+                order: initialState.order,
             });
 
             dt.css(:tableCss);
 
+            async function saveFilters(api) {
+                let filters = {};
+                $('#:tagId .filters input, #:tagId .filters select').not('.to').each(function (index, item) {
+                    if ($(item).data('unique-identifier')) {
+                        if($(item).hasClass('from datepicker')){
+                            filters[$(item).data('unique-identifier')] = $(item).val() + '|' + $(item).next().next().val();
+                        } else {
+                            filters[$(item).data('unique-identifier')] = $(item).val();
+                        }
+                    }
+                });
+
+                let apiOrder = api.order();
+                let orderColumn = apiOrder.length ? configColumns[apiOrder[0][0]]?.data : null;
+
+                let dataToStringify = {filters};
+                if (orderColumn) {
+                    dataToStringify.order = [orderColumn, apiOrder[0][1]];
+                }
+
+                dataToStringify.page = api.page();
+                dataToStringify.length = api.page.len();
+                dataToStringify.filterVersion = filterVersion;
+
+                localStorage.setItem('filters_:tagId', JSON.stringify(dataToStringify));
+            }
+
+            function readStoredFilters() {
+                let data = null;
+                try {
+                    data = JSON.parse(localStorage.getItem('filters_:tagId'));
+                } catch (e) {}
+
+                if (data == null) { return null; }
+
+                // failsafe to reset the table in case of outdated filters
+                if (typeof data.filterVersion === 'undefined' || parseInt(data.filterVersion) < 2) {
+                    // remove localstorage without reloading page to prevent potential loop
+                    localStorage.removeItem('filters_:tagId');
+                    return null;
+                }
+
+                return data;
+            }
+
+            function getInitialState(data) {
+                const state = {
+                    // keyed by the column's data, so a stored filter for a removed column is ignored
+                    searchCols: configColumns.map(function (col) {
+                        let value = data?.filters?.[col?.data] ?? '';
+                        // multi-selects are stored as arrays; the live change handler searches "1,2"
+                        if (Array.isArray(value)) {
+                            value = value.join();
+                        }
+                        // an empty date range is stored as "|"
+                        if (value === '|') {
+                            value = '';
+                        }
+                        return {search: value};
+                    }),
+                    order: :defaultOrder,
+                    pageLength: :pageLength,
+                    displayStart: 0,
+                };
+
+                if (data == null) { return state; }
+
+                if (data.order) {
+                    const orderColIndex = configColumns.findIndex(col => col?.data === data.order[0]);
+                    if (orderColIndex !== -1 && ['asc', 'desc'].includes(data.order[1])) {
+                        state.order = [[orderColIndex, data.order[1]]];
+                    }
+                }
+
+                // ignore a stored page length the length menu no longer offers
+                const length = parseInt(data.length);
+                let lengthMenu = :lengthMenu;
+                lengthMenu = Array.isArray(lengthMenu[0]) ? lengthMenu[0] : lengthMenu;
+                if (lengthMenu.length ? lengthMenu.includes(length) : length > 0) {
+                    state.pageLength = length;
+                }
+
+                const page = parseInt(data.page);
+                if (page > 0 && state.pageLength > 0) {
+                    state.displayStart = page * state.pageLength;
+                }
+
+                return state;
+            }
+
+            async function loadFilters(api) {
+                const data = storedFilters;
+
+                if (data == null) { return; }
+
+                $('#:tagId .filters input, #:tagId .filters select').not('.to').each(function (index, item) {
+                    if ($(item).data('unique-identifier')) {
+                        let colUniqueIdentifier = $(item).data('unique-identifier');
+
+                        if($(item).hasClass('from datepicker')){
+                            const parts = (data.filters?.[colUniqueIdentifier] ?? '').split("|");
+                            $(item).val(parts[0] ?? null);
+                            $(item).next().next().val(parts[1] ?? null);
+                        } else {
+                            $(item).val(data.filters?.[colUniqueIdentifier] ?? null);
+                        }
+                    }
+                });
+
+                // the stored page may no longer exist (e.g. records were removed since): show the first page instead;
+                // only now that the inputs are filled, because page() fires 'page', which saves the filters from them
+                const info = api.page.info();
+                if (info.page > 0 && info.page >= info.pages) {
+                    api.page(0).draw('page');
+                }
+            }
+
+            async function resetFilters(api) {
+                await localStorage.removeItem('filters_:tagId');
+                location.reload();
+            }
+
             function validateDate(text) {
-                text = text.replaceAll("/","-");
-                var re = /^(\d{4}(-)\d{2}(-)\d{2}|\d{2}(-)\d{2}(-)\d{4})$/;
-                return re.test(text);
+                const normalizedText = text.replaceAll("/", "-");
+                const patterns = [
+                    new RegExp(/^\d{2}-\d{2}-\d{4}$/),
+                    new RegExp(/^\d{4}-\d{2}-\d{2}$/),
+                    new RegExp(/^\d{2}-[a-zA-Z]{3}-\d{4}$/),
+                    new RegExp(/^[a-zA-Z]{3}-\d{2}-\d{4}$/)
+                ];
+                return patterns.some(re => re.test(normalizedText));
             }
         });
     DATATABLE_CONFIGURATION;
 
-    protected string $datatableJqueryUITemplate = <<<JQUERYUI_CONFIGURATION
-        if ($.fn.multiselect) { $(function(){ $('.form-select-multiple').multiselect(); }); }
+	protected $datatableJqueryUITemplate = <<<JQUERYUI_CONFIGURATION
+    if ($.fn.multiselect) {
+        function updateMultiselectStyle(select) {
+            var checkedCount = select.multiselect("getChecked").length;
+            var button = select.multiselect("getButton");
+
+            if (checkedCount > 0) {
+                button.addClass("active-filter");
+            } else {
+                button.removeClass("active-filter");
+            }
+        }
+
+        $(function(){
+            $('.form-select-multiple').multiselect({
+                create: function() {
+                    updateMultiselectStyle($(this));
+                },
+                close: function() {
+                    updateMultiselectStyle($(this));
+                }
+            }).multiselectfilter({
+                label: "",
+            });
+        });
+    }
     JQUERYUI_CONFIGURATION;
 
-    protected string $datatableSelect2Template = <<<SELECT2_CONFIGURATION
-        if($.fn.select2) { $(function(){ $('.form-select-multiple').select2();}); }
-    SELECT2_CONFIGURATION;
 
-    /**
-     * @param \CakeDC\Datatables\View\Helper\DatatableHelper $Helper
-     */
-    public function __construct(DatatableHelper $Helper)
-    {
-        $this->Helper = $Helper;
-        $this->setConfig($Helper->getConfig());
-    }
+	protected $datatableSelect2Template = <<<SELECT2_CONFIGURATION
+			if($.fn.select2) { $(function(){ $('.form-select-multiple').select2();}); }
+	SELECT2_CONFIGURATION;
 
-    /**
-     * Set table id
-     */
-    public function setTableId(string $tableId): self
-    {
-        $this->setConfig('tableId', $tableId);
 
-        return $this;
-    }
+	/**
+	 * @param Helper $Helper
+	 */
+	public function __construct($Helper)
+	{
+		$this->Helper = $Helper;
+		$this->setConfig($Helper->getConfig(), null, true);
+	}
 
-    /**
-     * Set headers
-     */
-    public function setHeaders(?array $headers, array $configs = []): self
-    {
-        $this->setConfig('headers', $headers);
-        $this->setConfig('headersConfig', $configs);
+	public function setTableId(string $tableId)
+	{
+		$this->setConfig('tableId', $tableId);
 
-        return $this;
-    }
+		return $this;
+	}
 
-    /**
-     * Set fields
-     */
-    public function setFields(array $fields): self
-    {
-        if (empty($fields)) {
-            throw new InvalidArgumentException(__('Couldn\'t get first item'));
-        }
+	public function setHeaders(array $headers, array $configs = [])
+	{
 
-        $this->setConfig('fields', $fields);
+		$this->setConfig('headers', $headers);
+		$this->setConfig('headersConfig', $configs, true);
 
-        return $this;
-    }
+		return $this;
+	}
 
-    /**
-     * Set row actions
-     */
-    public function setRowActions(array $rowActions, bool $merge = false): self
-    {
-        $this->setConfig('rowActions', $rowActions, $merge);
+	public function setFields(array $fields)
+	{
+		if (empty($fields)) {
+			throw new InvalidArgumentException(__('Couldn\'t get first item'));
+		}
 
-        return $this;
-    }
+		$this->setConfig('fields', $fields);
 
-    /**
-     * @throws \Exception
-     */
-    public function getTableHeaders(): string
-    {
-        $tableHeaders = $this->getConfig('headers');
+		return $this;
+	}
 
-        if (empty($tableHeaders)) {
-            throw new Exception('No table headers defined');
-        }
+	public function setRowActions(array $rowActions, bool $merge = false)
+	{
+		$this->setConfig('rowActions', $rowActions, $merge);
 
-        $headersConfig = $this->getConfig('headersConfig');
+		return $this;
+	}
 
-        foreach ($tableHeaders as &$tableHeader) {
-            if ($headersConfig['format']) {
-                $tableHeader = str_replace('.', '_', $tableHeader);
-                $tableHeader = Inflector::humanize($tableHeader);
-            }
-            if ($headersConfig['translate']) {
-                $tableHeader = __($tableHeader);
-            }
-        }
+	public function getTableHeaders()
+	{
+		$tableHeaders = $this->getConfig('headers');
 
-        return $this->Helper->Html->tableHeaders(
-            $tableHeaders,
-            $headersConfig['headersAttrsTr'],
-            $headersConfig['headersAttrsTh']
-        );
-    }
+		if (empty($tableHeaders)) {
+			throw new Exception();
+		}
 
-    /**
-     * Set callback created row
-     */
-    public function setCallbackCreatedRow(string $functionCallback): void
-    {
-        $this->setConfig('createdRow', $functionCallback);
-    }
+		$headersConfig = $this->getConfig('headersConfig');
 
-    /**
-     * @throws \Exception
-     */
-    public function getDatatableScript(): string
-    {
-        if (empty($this->getDataTemplate)) {
-            $this->setGetDataUrl();
-        }
+		foreach ($tableHeaders as &$tableHeader) {
+			if ($headersConfig['format']) {
+				$tableHeader = str_replace('.', '_', $tableHeader);
+				$tableHeader = Inflector::humanize($tableHeader);
+			}
+			if ($headersConfig['translate']) {
+				$tableHeader = __($tableHeader);
+			}
+		}
 
-        $tagId = $this->getConfig('tableId');
+		return $this->Helper->Html->tableHeaders($tableHeaders, $headersConfig['headersAttrsTr'], $headersConfig['headersAttrsTh']);
+	}
 
-        $this->processColumnRenderCallbacks();
-        $this->processColumnDefinitionsCallbacks();
-        $this->validateConfigurationOptions();
+	public function setCallbackCreatedRow(string $functionCallback)
+	{
+		$this->setConfig('createdRow', $functionCallback);
+	}
 
-        $this->columnSearchTemplate = Text::insert(
-            $this->columnSearchTemplate,
-            [
-                'searchTypes' => $this->processColumnTypeSearch(),
-                'delay' => $this->getConfig('delay') ?? '3000',
-                'tagId' => $tagId,
-            ]
-        );
+	public function getDatatableScript(): string
+	{
+		if (empty($this->getDataTemplate)) {
+			$this->setGetDataUrl();
+		}
 
-        if ($this->getConfig('columnSearch')) {
-            $columnSearchTemplate = Text::insert(
-                $this->columnSearchHeaderTemplate,
-                ['tagId' => $tagId]
-            );
-        } else {
-            $columnSearchTemplate = '';
-        }
+		$tagId = $this->getConfig('tableId');
 
-        if (!$this->getConfig('search')) {
-            $searchInput = $this->getConfig('externalSearchInputId');
-            $searchTemplate = Text::insert(
-                $this->genericSearchTemplate,
-                [
-                    'searchInput' => $searchInput,
-                    'tagId' => $tagId,
-                ]
-            );
-        } else {
-            $searchTemplate = '';
-        }
 
-        // @todo change values to config _default
-        $valuesToReplace = [
-            'getDataMethod' => $this->getDataTemplate,
-            'searchTemplate' => $searchTemplate,
-            'columnSearchTemplate' => $columnSearchTemplate,
-            'tagId' => $tagId,
-            'fixedHeader' => $this->getConfig('fixedHeader') ? 'true' : 'false',
-            'autoWidth' => $this->getConfig('autoWidth') ? 'true' : 'false',
-            'pageLength' => $this->getConfig('pageLength') ?? '10',
-            'processing' => $this->getConfig('processing') ? 'true' : 'false',
-            'serverSide' => $this->getConfig('serverSide') ? 'true' : 'false',
-            'configColumns' => $this->configColumns,
-            'definitionColumns' => $this->getConfig('definitionColumns'),
-            'language' => json_encode($this->getConfig('language')),
-            'lengthMenu' => json_encode($this->getConfig('lengthMenu')),
-            'drawCallback' => $this->getConfig('drawCallback') ? $this->getConfig('drawCallback') : 'null',
-            'onCompleteCallback' => $this->getConfig('onCompleteCallback') ?
-                $this->getConfig('onCompleteCallback') :
-                'null',
-            'columnSearch' => $this->getConfig('columnSearch') ? $this->columnSearchTemplate : '',
-            'tableCss' => json_encode($this->getConfig('tableCss')),
-            'multiSelectCallback' => $this->getConfig('multiSelectType') === 'jquery-ui' ?
-                $this->datatableJqueryUITemplate :
-                $this->datatableSelect2Template,
-        ];
+		$this->processColumnRenderCallbacks();
+		$this->processColumnDefinitionsCallbacks();
+		$this->searchHeadersTypes = $this->processColumnTypeSearch();
+		$this->validateConfigurationOptions();
 
-        if ($this->getConfig('createdRow')) {
-            $valuesToReplace['callbackCreatedRow'] = 'createdRow: ' . $this->getConfig('createdRow') . ',';
-        } else {
-            $valuesToReplace['callbackCreatedRow'] = '';
-        }
+		$this->columnSearchTemplate = Text::insert(
+			$this->columnSearchTemplate,
+			[
+				'searchTypes' => ($this->searchHeadersTypes ?? ''),
+				'delay' => $this->getConfig('delay') ?? '1000',
+				'tagId' => $tagId,
+				'datepickerFormat' => $this->getConfig('datepickerFormat') ?? 'mm/dd/yy',
+			]
+		);
 
-        return Text::insert(
-            $this->datatableConfigurationTemplate,
-            $valuesToReplace
-        );
-    }
+		if ($this->getConfig('columnSearch')) {
+			$columnSearchTemplate = Text::insert(
+				$this->columnSearchHeaderTemplate,
+				['tagId' => $tagId]
+			);
+		} else {
+			$columnSearchTemplate = '';
+		}
 
-    /**
-     * Set callback
-     */
-    public function setCallback(mixed $callback): void
-    {
-        $this->setConfig('drawCallback', $callback);
-    }
+		if (!$this->getConfig('search')) {
+			$searchInput = $this->getConfig('externalSearchInputId');
+			$searchTemplate = Text::insert(
+				$this->genericSearchTemplate,
+				[
+					'searchInput' => $searchInput,
+					'tagId' => $tagId,
+				]
+			);
+		} else {
+			$searchTemplate = '';
+		}
 
-    /**
-     * Set common script
-     */
-    public function getCommonScript(): string
-    {
-        return 'console.log("from getCommonScript")';
-    }
+		// @todo change values to config _default
+		$valuesToReplace = [
+			'getDataMethod' => $this->getDataTemplate,
+			'searchTemplate' => $searchTemplate,
+			'columnSearchTemplate' => $columnSearchTemplate,
+			'tagId' => $tagId,
+			'fixedHeader' => $this->getConfig('fixedHeader') ? 'true' : 'false',
+			'autoWidth' => $this->getConfig('autoWidth') ? 'true' : 'false',
+			'pageLength' => $this->getConfig('pageLength') ?? '10',
+			'processing' => $this->getConfig('processing') ? 'true' : 'false',
+			'serverSide' => $this->getConfig('serverSide') ? 'true' : 'false',
+			'configColumns' => $this->configColumns,
+			'definitionColumns' => $this->getConfig('definitionColumns'),
+			'language' => json_encode($this->getConfig('language')),
+			'lengthMenu' => json_encode($this->getConfig('lengthMenu')),
+			'drawCallback' => $this->getConfig('drawCallback') ? $this->getConfig('drawCallback') : 'null',
+			'onCompleteCallback' => $this->getConfig('onCompleteCallback') ? $this->getConfig('onCompleteCallback') : '',
+			'columnSearch' => $this->getConfig('columnSearch') ? $this->columnSearchTemplate : '',
+			'tableCss' => json_encode($this->getConfig('tableCss')),
+			'multiSelectCallback' => $this->getConfig('multiSelectType') === 'jquery-ui' ? $this->datatableJqueryUITemplate : $this->datatableSelect2Template,
+			'defaultOrder' => json_encode([$this->getConfig('defaultOrder')]),
+		];
 
-    /**
-     * Set getDataUrl
-     */
-    public function setGetDataUrl(mixed $defaultUrl = null): void
-    {
-        $url = (array)$this->getConfig('ajaxUrl', $defaultUrl);
-        $url = array_merge($url, ['fullBase' => true, '_ext' => 'json']);
-        $url = $this->Helper->Url->build($url);
+		if ($this->getConfig('createdRow')) {
+			$valuesToReplace['callbackCreatedRow'] = 'createdRow: ' . $this->getConfig('createdRow') . ',';
+		} else {
+			$valuesToReplace['callbackCreatedRow'] = '';
+		}
 
-        $ajaxType = $this->getConfig('ajaxType');
-        $csrfToken = $this->getConfig('csrfToken');
+		return Text::insert(
+			$this->datatableConfigurationTemplate,
+			$valuesToReplace
+		);
+	}
 
-        if (!empty($this->getConfig('extraFields'))) {
-            $extraFields = $this->processExtraFields();
-            //@todo change to async or anonymous js function
-            $this->getDataTemplate = <<<GET_DATA
+	public function setCallback($callback): void
+	{
+		$this->setConfig('drawCallback', $callback);
+	}
+
+	public function getCommonScript(): string
+	{
+		return 'console.log("from getCommonScript")';
+	}
+
+	public function setGetDataUrl($defaultUrl = null)
+	{
+		$url = (array) $this->getConfig('ajaxUrl', $defaultUrl);
+		$url = array_merge($url, ['fullBase' => true, '_ext' => 'json']);
+		$url = $this->Helper->Url->build($url);
+
+		$ajaxType = $this->getConfig('ajaxType');
+		$csrfToken = $this->getConfig('csrfToken');
+
+		if (!empty($this->getConfig('extraFields'))) {
+			$extraFields = $this->processExtraFields();
+			//@todo change to async or anonymous js function
+			$this->getDataTemplate = <<<GET_DATA
             let getData = async () => {
                 return {
-                    url:'$url',
+                    url:'{$url}',
                     data: function ( d ) {
                             return $.extend( {}, d, {
                                 $extraFields
@@ -582,248 +729,260 @@ class Datatable
                 }
             };
             GET_DATA;
-        } else {
-            if ($csrfToken !== null) {
-                $headers = "headers: { 'X-CSRF-Token': '$csrfToken' },";
-            } else {
-                $headers = '';
-            }
-            $this->getDataTemplate = <<<GET_DATA
+		} else {
+			if ($csrfToken !== null) {
+				$headers = "headers: { 'X-CSRF-Token': '{$csrfToken}' },";
+			} else {
+				$headers = "";
+			}
+			$this->getDataTemplate = <<<GET_DATA
                 let getData = async () => {
                     return {
                         {$headers}
-                        url:'$url',
-                        type: '$ajaxType',
+                        url:'{$url}',
+                        type: '{$ajaxType}',
                     }
                 };
             GET_DATA;
-        }
-    }
+		}
+	}
 
-    /**
-     * Process extra fields
-     */
-    protected function processExtraFields(): string
-    {
-        $rows = [];
-        foreach ($this->getConfig('extraFields') as $definition) {
-            $parts = [];
-            foreach ($definition as $key => $val) {
-                $parts[] = "'$key': $val";
-            }
-            $rows[] = implode(',', $parts);
-        }
+	protected function processExtraFields()
+	{
+		$rows = [];
+		foreach ($this->getConfig('extraFields') as $definition) {
+			$parts = [];
+			foreach ($definition as $key => $val) {
+				$parts[] = "'{$key}': {$val}";
+			}
+			$rows[] = implode(',', $parts);
+		}
 
-        return implode(',', $rows);
-    }
+		return implode(',', $rows);
+	}
 
-    /**
-     * Loop columns and create callbacks or simple json objects accordingly.
-     *
-     * @return void
-     * @throws \Exception
-     * @todo: refactor into data object to define the column properties accordingly
-     */
-    protected function processColumnRenderCallbacks(): void
-    {
-        $processor = function ($key) {
-            $output = '{';
-            if (is_string($key)) {
-                $output .= "data: '$key'";
-            } else {
-                if (!isset($key['name'])) {
-                    return '';
-                }
-                $output .= "data: '{$key['name']}',";
+	/**
+	 * Loop columns and create callbacks or simple json objects accordingly.
+	 *
+	 * @todo:  refactor into data object to define the column properties accordingly
+	 * @return void
+	 */
+	protected function processColumnRenderCallbacks()
+	{
+		$processor = function ($key) {
+			$output = '{';
+			if (is_string($key)) {
+				$output .= "data: '{$key}'";
+			} else {
+				if (!isset($key['name'])) {
+					return '';
+				}
+				$output .= "data: '{$key['name']}',";
 
-                if (isset($key['links'])) {
-                    $output .= "\nrender: function(data, type, obj) { ";
-                    $links = $this->processActionLinkList((array)$key['links']);
-                    $output .= 'return ' . implode("\n + ", $links);
-                    $output .= '},';
-                }
-                if ($key['render'] ?? null) {
-                    $output .= "\nrender: {$key['render']},";
-                }
-                if ($key['orderable'] ?? null) {
-                    $output .= "\norderable: {$key['orderable']},";
-                }
-                if ($key['width'] ?? null) {
-                    $output .= "\nwidth: '{$key['width']}',";
-                }
-                if ($key['className'] ?? null) {
-                    $output .= "\nclassName: '{$key['className']}',";
-                }
-            }
-            $output .= '}';
+				if (isset($key['links'])) {
+					$output .= "\nrender: function(data, type, obj) { ";
+					$links = $this->processActionLinkList((array)$key['links']);
+					$output .= "return " . implode("\n + ", $links);
+					$output .= '},';
+				}
+				if ($key['render'] ?? false) {
+					$output .= "\nrender: {$key['render']},";
+				}
+				if ($key['orderable'] ?? false) {
+					$output .= "\norderable: {$key['orderable']},";
+				}
+				if ($key['width'] ?? false) {
+					$output .= "\nwidth: '{$key['width']}',";
+				}
+				if ($key['className'] ?? false) {
+					$output .= "\nclassName: '{$key['className']}',";
+				}
+			}
+			$output .= '}';
+			return $output;
+		};
+		$configColumns = array_map($processor, (array)$this->getConfig('fields'));
+		$configRowActions = $processor((array)$this->getConfig('rowActions'));
+		$this->configColumns = implode(", \n", $configColumns);
+		$this->configColumns .= ", \n" . $configRowActions;
+	}
 
-            return $output;
-        };
-        $configColumns = array_map($processor, (array)$this->getConfig('fields'));
-        $configRowActions = $processor((array)$this->getConfig('rowActions'));
-        $this->configColumns = implode(", \n", $configColumns);
-        $this->configColumns .= ", \n" . $configRowActions;
-    }
+	/**
+	 *  Process links to prepare them for the datatable.
+	 *
+	 * @param  array $sourceLinks
+	 * @return array
+	 */
+	protected function processActionLinkList(array $sourceLinks): array
+	{
+		$links = [];
+		foreach ($sourceLinks as $link) {
+			if (Configure::read('executeMultitenantDatatableActionsCheck', false)) {
+				if (isset($link['allowedOnChildSystem'])) {
+					$allowedOnChildSystem = $link['allowedOnChildSystem']; // use this option to overwrite the default checks and always enable/disable a link
+				} else {
+					$allowedOnChildSystem = in_array($link['url']['action'] ?? null, $this->getConfig('allowedActionsOnChildSystem', []));
+				}
+				if (!$allowedOnChildSystem) {
+					$link['multitenantCheck'] = '(value, obj) => obj.tenant_id === ' . \App\Utility\Tenant::getId();
+				}
+			}
 
-    /**
-     *  Process links to prepare them for the datatable.
-     *
-     * @param array $sourceLinks
-     * @return array
-     * @throws \Exception
-     */
-    protected function processActionLinkList(array $sourceLinks): array
-    {
-        $links = [];
-        foreach ($sourceLinks as $link) {
-            $links[] = $this->processActionLink($link)->render();
-        }
-
-        return $links;
-    }
-
-    /**
-     * Format link with specified options from links array.
-     *
-     * @param array $link
-     * @return \CakeDC\Datatables\View\LinkFormatter\LinkInterface
-     * @throws \Exception
-     */
-    protected function processActionLink(array $link): LinkInterface
-    {
-        switch ($link['type'] ?? null) {
-            case Datatables::LINK_TYPE_DELETE:
-            case Datatables::LINK_TYPE_PUT:
-            case Datatables::LINK_TYPE_POST:
-                $output = new PostLink($this->Helper, $link);
-                break;
-            case Datatables::LINK_TYPE_CUSTOM:
-                if (!class_exists($link['linkFormatter'] ?? null)) {
-                    throw new OutOfBoundsException('Please specify a custom linkFormatter');
-                }
-                $output = new $link['linkFormatter']($this->Helper, $link);
-                if (!($output instanceof LinkInterface)) {
-                    throw new OutOfBoundsException(
-                        'Custom linkFormatter must implement ' .
-                        '\CakeDC\Datatables\View\LinkFormatter\LinkInterface'
-                    );
-                }
-                break;
-            case Datatables::LINK_TYPE_GET:
-            default:
-                $output = new Link($this->Helper, $link);
-                break;
-        }
-
-        return $output;
-    }
-
-    /**
-     * Loop columns definitions to set properties inside ColumnDefs as orderable or searchable
-     */
-    protected function processColumnDefinitionsCallbacks(): void
-    {
-        $rows = [];
-        foreach ($this->getConfig('definitionColumns') as $definition) {
-            $parts = [];
-            foreach ($definition as $key => $val) {
-                $parts[] = "'$key': $val";
-            }
-            $rows[] = '{' . implode(',', $parts) . '}';
-        }
-
-        $this->setConfig('definitionColumns', implode(',', $rows));
-    }
-
-    /**
-     * Loop types into javascript format.
-     */
-    protected function processColumnTypeSearch(): string
-    {
-        if ($this->searchHeadersTypes == []) {
-            $this->searchHeadersTypes = $this->getConfig('searchHeadersTypes');
-        }
-        if ($this->searchHeadersTypes == []) {
-            $this->searchHeadersTypes = $this->fillTypes($this->getConfig('fields'));
-        }
-
-        $rows = [];
-        foreach ($this->searchHeadersTypes as $definition) {
-            $parts = [];
-
-            foreach ($definition as $parKey => $parVal) {
-                if ($parKey == 'data') {
-                    if (!empty($parVal) && is_array($parVal)) {
-                        $dataPars = [];
-                        foreach ($parVal as $v) {
-                            $dataPars[] = "{'id': '" . $v['id'] . "', 'name': '" . $v['name'] . "'}";
-                        }
-                        $data = '[' . implode(',', $dataPars) . ']';
+            if (!empty($this->getConfig('allowedActionsForSharedEntities', []))) {
+                if (in_array($link['url']['action'] ?? null, $this->getConfig('allowedActionsForSharedEntities', []))) {
+                    if (\App\Utility\Tenant::isParentTenant()) {
+                        $link['multitenantCheck'] = '(value, obj) => false';
                     } else {
-                        $data = '[]';
+                        $link['multitenantCheck'] = '(value, obj) => obj.tenant_id !== ' . \App\Utility\Tenant::getId();
                     }
-                    $parts[] = "'$parKey': $data";
-                } else {
-                    $parts[] = "'$parKey': '$parVal'";
                 }
             }
-            $rows[] = '{' . implode(',', $parts) . '}';
-        }
 
-        return '[' . implode(',', $rows) . ']';
-    }
+			$links[] = $this->processActionLink($link)->render();
+		}
 
-    /**
-     * Fill default types for search headers
-     *
-     * @param array $datakeys Number of columns in searchable columns
-     * @return array
-     */
-    protected function fillTypes(array $datakeys): array
-    {
-        $searchTypes = [];
-        foreach ($datakeys as $key) {
-            if (isset($key['searchable']) && $key['searchable'] == 'false') {
-                $searchTypes[] = [];
-            } else {
-                if (isset($key['searchInput'])) {
-                    $searchTypes[] = [
-                        'type' => $key['searchInput']['type'],
-                        'data' => ($key['searchInput']['options'] ?? []),
-                    ];
-                } else {
-                    $searchTypes[] = ['type' => 'input', 'data' => []];
-                }
-            }
-        }
+		return $links;
+	}
 
-        return $searchTypes;
-    }
+	/**
+	 * Format link with specified options from links array.
+	 *
+	 * @param  array $link
+	 * @return LinkInterface
+	 */
+	protected function processActionLink(array $link): LinkInterface
+	{
+		switch ($link['type'] ?? null) {
+			case Datatables::LINK_TYPE_DELETE:
+			case Datatables::LINK_TYPE_PUT:
+			case Datatables::LINK_TYPE_POST:
+				$output = new \CakeDC\Datatables\View\LinkFormatter\PostLink($this->Helper, $link);
+				break;
+			case Datatables::LINK_TYPE_CUSTOM:
+				if (!class_exists($link['linkFormatter'] ?? null)) {
+					throw new \OutOfBoundsException("Please specify a custom linkFormatter");
+				}
+				$output = new $link['linkFormatter']($this->Helper, $link);
+				break;
+			case Datatables::LINK_TYPE_GET:
+			default:
+				$output = new \CakeDC\Datatables\View\LinkFormatter\Link($this->Helper, $link);
+				break;
+		}
 
-    /**
-     * Validate configuration options for the datatable.
-     *
-     * @throws \CakeDC\Datatables\Exception\MissConfiguredException
-     */
-    protected function validateConfigurationOptions(): void
-    {
-        if (empty($this->getConfig('fields'))) {
-            throw new MissConfiguredException(__('There are not columns specified for your datatable.'));
-        }
+		return $output;
+	}
 
-        if (empty($this->configColumns)) {
-            throw new MissConfiguredException(__('Column renders are not specified for your datatable.'));
-        }
-    }
+	/**
+	 * Loop columns definitions to set properties inside ColumnDefs as orderable or searchable
+	 */
+	protected function processColumnDefinitionsCallbacks()
+	{
+		$rows = [];
+		foreach ($this->getConfig('definitionColumns') as $definition) {
+			$parts = [];
+			foreach ($definition as $key => $val) {
+				$parts[] = "'{$key}': {$val}";
+			}
+			$rows[] = '{' . implode(',', $parts) . '}';
+		}
 
-    /**
-     * Set columns definitions as orderable and sortable
-     *
-     * @param \Cake\Collection\Collection $dataDefinitions array of definitions in columns as orderable and sortable
-     * @return void
-     */
-    public function setDefinitions(iterable $dataDefinitions): void
-    {
-        $this->setConfig('definitionColumns', $dataDefinitions);
-    }
+		$this->setConfig('definitionColumns', implode(',', $rows));
+	}
+
+	/**
+	 * Loop types into javascript format.
+	 */
+	protected function processColumnTypeSearch(): string
+	{
+		if ($this->searchHeadersTypes === null || $this->searchHeadersTypes == []) {
+			$this->searchHeadersTypes = $this->getConfig('searchHeadersTypes');
+		}
+		if ($this->searchHeadersTypes === null || $this->searchHeadersTypes == []) {
+			$this->searchHeadersTypes = $this->fillTypes($this->getConfig('fields'));
+		}
+
+		$rows = [];
+		foreach ($this->searchHeadersTypes as $definition) {
+			$parts = [];
+
+			foreach ($definition as $parKey => $parVal) {
+				if ($parKey == 'data') {
+					if (!empty($parVal) && is_array($parVal)) {
+						$dataPars = [];
+						foreach ($parVal as $v) {
+							$name = $v['name'];
+							if (is_string($name)) {
+								$name = addslashes(preg_replace('/\s+/', ' ', trim($v['name'])));
+							}
+							$dataPars[] = "{'id': '" . $v['id'] . "', 'name': '" . $name . "'}";
+						}
+						$data = '[' . implode(',', $dataPars) . ']';
+					} else {
+						$data = '[]';
+					}
+					$parts[] = "'{$parKey}': {$data}";
+				} else {
+					$parts[] = "'{$parKey}': '{$parVal}'";
+				}
+			}
+			$rows[] = '{' . implode(',', $parts) . '}';
+		}
+
+		return '[' . implode(',', $rows) . ']';
+	}
+
+	/**
+	 * Fill default types for search headers
+	 *
+	 * @param  array $datakeys Number of columns in searchable columns
+	 * @return array
+	 */
+	protected function fillTypes(array $datakeys): array
+	{
+		$searchTypes = [];
+		foreach ($datakeys as $name => $key) {
+			if (isset($key['searchable']) && !filter_var($key['searchable'], FILTER_VALIDATE_BOOLEAN)) {
+				$searchTypes[] = [];
+			} else {
+				if (isset($key['searchInput'])) {
+					$searchTypes[] = [
+						'type' => $key['searchInput']['type'],
+						'data' => (isset($key['searchInput']['options']) ? $key['searchInput']['options'] : []),
+					];
+				} else {
+					$searchTypes[] = ['type' => 'input', 'data' => []];
+				}
+			}
+		}
+
+		return $searchTypes;
+	}
+
+	/**
+	 * Validate configuration options for the datatable.
+	 *
+	 * @throws \Datatables\Exception\MissConfiguredException
+	 */
+	protected function validateConfigurationOptions()
+	{
+		if (empty($this->getConfig('fields'))) {
+			throw new MissConfiguredException(__('There are not columns specified for your datatable.'));
+		}
+
+		if (empty($this->configColumns)) {
+			throw new MissConfiguredException(__('Column renders are not specified for your datatable.'));
+		}
+	}
+
+	/**
+	 * Set columns definitions as orderable and sortable
+	 *
+	 * @param  \Cake\Collection\Collection $dataDefinitions array of definitions in columns as orderable and sortable
+	 * @return void
+	 */
+	public function setDefinitions(iterable $dataDefinitions)
+	{
+		$this->setConfig('definitionColumns', $dataDefinitions);
+	}
 }

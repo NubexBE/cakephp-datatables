@@ -21,6 +21,11 @@ trait LinkTrait
             return value ?? "";
         }
 
+        const multitenantCheck = :multitenantCheck
+        if (!multitenantCheck(value, obj)) {
+            return "";
+        }
+
         return ':htmlLink';
     }(:valueObj)
     CONDITIONAL_LINK_SCRIPT;
@@ -63,12 +68,13 @@ trait LinkTrait
      */
     protected function conditionalLink(string $htmlLink): string
     {
-        if (empty($this->getConfig('disable'))) {
+        if (empty($this->getConfig('disable')) && empty($this->getConfig('multitenantCheck'))) {
             return '\'' . $htmlLink . '\'';
         }
 
         return Text::insert($this->conditionalLinkScript, [
-            'disable' => $this->getConfig('disable'),
+            'disable' => $this->getConfig('disable') ?? '(value, obj) => false',
+            'multitenantCheck' => $this->getConfig('multitenantCheck') ?? '(value, obj) => true',
             'htmlLink' => $htmlLink,
             'valueObj' => $this->getConfig('value'),
         ]);

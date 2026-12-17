@@ -56,10 +56,29 @@ class DatatablesPaginatorComponent extends Component
                 continue;
             }
             $colName = $dtColumns[$colIndex]['data'];
-            $settings['order'][$colName] = $colOrder;
+
+            $settings['order'] = array_merge($settings['order'] ?? [], $this->filterOrder($colName, $colOrder));
         }
 
         return $settings;
+    }
+
+    /**
+     * Map a datatables column to the fields to order by, through the `filterOrder` config
+     * (column name => list of fields). Columns without a mapping order by their own name.
+     *
+     * @param string $colName
+     * @param string $colOrder
+     * @return array<string, string>
+     */
+    protected function filterOrder(string $colName, string $colOrder): array
+    {
+        $filters = $this->getConfig('filterOrder') ?? [];
+        if (isset($filters[$colName])) {
+            return array_fill_keys($filters[$colName] ?? [], $colOrder);
+        }
+
+        return [$colName => $colOrder];
     }
 
     /**

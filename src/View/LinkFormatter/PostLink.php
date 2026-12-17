@@ -140,9 +140,9 @@ class PostLink implements LinkInterface
     {
         // @todo WIP: compatibility with formSecurity
         /*
-        $formTokenData = $this->_helper->getView()->getRequest()->getAttribute('formTokenData');
+        $formTokenData = $this->helper->getView()->getRequest()->getAttribute('formTokenData');
         if ($formTokenData !== null) {
-            $session = $this->_helper->getView()->getRequest()->getSession();
+            $session = $this->helper->getView()->getRequest()->getSession();
             $session->start();
 
             return new FormProtector(
